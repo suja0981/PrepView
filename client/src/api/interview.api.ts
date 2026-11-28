@@ -2,16 +2,23 @@ import { api } from "./axios";
 import type {
   CreateInterviewRequest,
   CreateInterviewResponse,
+  EvaluationSummary,
+  Interview,
+  Question,
+  QuestionDetail,
+  ReportSummary,
 } from "@/types/interview";
 
 export const createInterview = async (data: CreateInterviewRequest) => {
   const res = await api.post<CreateInterviewResponse>("/interviews", data);
-
   return res.data;
 };
 
 export const getInterview = async (id: string) => {
-  const res = await api.get(`/interviews/${id}`);
+  const res = await api.get<{
+    success: boolean;
+    data: { interview: Interview; currentQuestion: Question | null; maxQuestions?: number };
+  }>(`/interviews/${id}`);
   return res.data;
 };
 
@@ -23,18 +30,30 @@ export const submitAnswer = async (
     responseTime: number;
   },
 ) => {
-  const res = await api.post(`/interviews/${interviewId}/answer`, data);
-
-  return res.data;
-};
-
-export const getInterviewReport = async (id: string) => {
-  const res = await api.get(`/interviews/${id}/report`);
+  const res = await api.post<{
+    success: boolean;
+    data:
+      | { completed: true; report: ReportSummary }
+      | {
+          completed: false;
+          evaluation: EvaluationSummary;
+          nextQuestion: Question;
+          isFollowUp?: boolean;
+        };
+  }>(`/interviews/${interviewId}/answer`, data);
   return res.data;
 };
 
 export const getInterviewDetails = async (id: string) => {
-  const res = await api.get(`/interviews/${id}/details`);
+  const res = await api.get<{
+    success: boolean;
+    data: { interview: Interview; questions: QuestionDetail[]; report: ReportSummary };
+  }>(`/interviews/${id}/details`);
+  return res.data;
+};
+
+export const deleteInterview = async (id: string) => {
+  const res = await api.delete<{ success: boolean; message: string }>(`/interviews/${id}`);
   return res.data;
 };
 

@@ -8,6 +8,7 @@ export interface User {
   isEmailVerified?: boolean;
   googleId?: string | null;
   avatar?: string | null;
+  createdAt?: string;
 }
 
 export interface LoginRequest {

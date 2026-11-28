@@ -1,12 +1,9 @@
-import {
-  createContext,
-  useContext,
-  type ReactNode,
-} from "react";
+import { createContext, useContext, type ReactNode } from "react";
 import { useCurrentUser } from "@/hooks/useAuth";
+import type { User } from "@/types/auth";
 
 type AuthContextType = {
-  user: any;
+  user: User | null;
   isAuthenticated: boolean;
   isLoading: boolean;
   refetchUser: () => void;
@@ -21,7 +18,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     <AuthContext.Provider
       value={{
         user: data?.data ?? null,
-        isAuthenticated: !!data?.data,
+        isAuthenticated: Boolean(data?.data),
         isLoading,
         refetchUser: refetch,
       }}

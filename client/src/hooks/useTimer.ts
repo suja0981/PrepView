@@ -2,7 +2,7 @@ import { useCallback, useRef, useState } from "react";
 
 export const useTimer = () => {
   const [seconds, setSeconds] = useState(0);
-  const intervalRef = useRef<any>(null);
+  const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const start = useCallback(() => {
     if (intervalRef.current) return;

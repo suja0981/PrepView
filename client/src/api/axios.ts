@@ -1,6 +1,15 @@
 import axios from "axios";
 import { toast } from "sonner";
 
+export function getApiErrorMessage(err: unknown, fallback = "Something went wrong"): string {
+  if (axios.isAxiosError(err)) {
+    const data = err.response?.data as { error?: { message?: string }; message?: string } | undefined;
+    return data?.error?.message ?? data?.message ?? fallback;
+  }
+  if (err instanceof Error && err.message) return err.message;
+  return fallback;
+}
+
 export const api = axios.create({
   baseURL: import.meta.env.VITE_API_URL ?? "/api/v1",
   withCredentials: true,
@@ -16,8 +25,12 @@ api.interceptors.response.use(
     const data = error.response?.data;
     const isAuthCheck = error.config?.url?.includes("/auth/me");
 
-    // 401 — not logged in (skip on the /auth/me check endpoint)
-    if (status === 401 && !isAuthCheck) {
+    const isAuthPage = ["/login", "/register", "/forgot-password", "/reset-password"].includes(
+      window.location.pathname,
+    );
+
+    // 401 — not logged in (skip on /auth/me check or auth routes)
+    if (status === 401 && !isAuthCheck && !isAuthPage) {
       window.location.href = "/login";
       return Promise.reject(error);
     }

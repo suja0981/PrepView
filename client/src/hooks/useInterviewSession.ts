@@ -1,45 +1,34 @@
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { getInterview, submitAnswer } from "@/api/interview.api";
+import { getApiErrorMessage } from "@/api/axios";
+import { getInterview, submitAnswer, transcribeAudio } from "@/api/interview.api";
+import { MAX_QUESTIONS, type EvaluationSummary, type Interview, type Question } from "@/types/interview";
 import { useSpeechRecognition } from "./useSpeechRecognition";
 import { useTimer } from "./useTimer";
 import { useAudioRecorder } from "./useAudioRecorder";
-import { transcribeAudio } from "@/api/interview.api";
 
 export type InterviewStatus =
   | "idle"
-  | "speaking"    // reserved: AI reading question via TTS
-  | "listening"   // microphone is active, capturing speech
-  | "feedback"    // showing per-answer evaluation before next question
-  | "submitting"  // API call in-flight
+  | "speaking"
+  | "listening"
+  | "feedback"
+  | "submitting"
   | "completed";
 
-// Minimum words spoken before a voice answer can be submitted
 const MIN_SPOKEN_WORDS = 5;
-
-export interface VoiceEvaluation {
-  overallScore: number;
-  technicalAccuracy: number;
-  reasoning: number;
-  communication: number;
-  feedback: string;
-  weakTopics: string[];
-}
 
 export const useInterviewSession = (interviewId: string) => {
   const navigate = useNavigate();
   const [status, setStatus] = useState<InterviewStatus>("idle");
-  const [interview, setInterview] = useState<any>(null);
-  const [currentQuestion, setCurrentQuestion] = useState<any>(null);
+  const [interview, setInterview] = useState<Interview | null>(null);
+  const [currentQuestion, setCurrentQuestion] = useState<Question | null>(null);
+  const [maxQuestions, setMaxQuestions] = useState(MAX_QUESTIONS);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-
-  // Question counter — tracked locally to avoid stale interview.questionsAsked
   const [questionNumber, setQuestionNumber] = useState(1);
 
-  // Pending evaluation & next question — shown in the feedback panel
-  const [pendingEvaluation, setPendingEvaluation] = useState<VoiceEvaluation | null>(null);
-  const [pendingNextQuestion, setPendingNextQuestion] = useState<any>(null);
+  const [pendingEvaluation, setPendingEvaluation] = useState<EvaluationSummary | null>(null);
+  const [pendingNextQuestion, setPendingNextQuestion] = useState<Question | null>(null);
   const [pendingIsFollowUp, setPendingIsFollowUp] = useState(false);
 
   const {
@@ -53,18 +42,12 @@ export const useInterviewSession = (interviewId: string) => {
     isSupported: isSpeechSupported,
   } = useSpeechRecognition();
 
-  const {
-    seconds,
-    start: startTimer,
-    stop: stopTimer,
-    reset: resetTimer,
-  } = useTimer();
+  const { seconds, start: startTimer, stop: stopTimer, reset: resetTimer } = useTimer();
+  const { startRecording, stopRecording, clearAudio } = useAudioRecorder();
 
-  // Computed: is the transcript long enough to submit?
   const spokenWordCount = transcript.trim() ? transcript.trim().split(/\s+/).length : 0;
   const isAnswerReady = spokenWordCount >= MIN_SPOKEN_WORDS;
 
-  // Load interview details on mount
   useEffect(() => {
     let active = true;
     const fetchSession = async () => {
@@ -73,6 +56,8 @@ export const useInterviewSession = (interviewId: string) => {
         const res = await getInterview(interviewId);
         if (!active) return;
 
+        const maxQ = res.data.maxQuestions ?? MAX_QUESTIONS;
+        setMaxQuestions(maxQ);
         setInterview(res.data.interview);
         setCurrentQuestion(res.data.currentQuestion);
 
@@ -81,29 +66,23 @@ export const useInterviewSession = (interviewId: string) => {
           navigate(`/interview/${interviewId}/report`, { replace: true });
         } else {
           if ((res.data.interview.questionsAsked || 0) > 0) {
-            setQuestionNumber(Math.min(10, (res.data.interview.questionsAsked || 0) + 1));
+            setQuestionNumber(Math.min(maxQ, (res.data.interview.questionsAsked || 0) + 1));
           }
           setStatus("idle");
         }
-      } catch (err: any) {
+      } catch (err: unknown) {
         if (!active) return;
-        setError(err.response?.data?.message ?? "Failed to load interview session");
+        setError(getApiErrorMessage(err, "Failed to load interview session"));
       } finally {
         if (active) setIsLoading(false);
       }
     };
 
     fetchSession();
-    return () => { active = false; };
+    return () => {
+      active = false;
+    };
   }, [interviewId, navigate]);
-
-  const {
-    isRecording,
-    audioBlob,
-    startRecording,
-    stopRecording,
-    clearAudio,
-  } = useAudioRecorder();
 
   const startInterview = useCallback(() => {
     if (!currentQuestion) return;
@@ -113,7 +92,6 @@ export const useInterviewSession = (interviewId: string) => {
     startRecording();
   }, [currentQuestion, startTimer, startListening, startRecording]);
 
-  // Called when user clicks "Next question" in the feedback panel
   const handleContinueToNext = useCallback(() => {
     if (!pendingNextQuestion) return;
     setCurrentQuestion(pendingNextQuestion);
@@ -131,28 +109,23 @@ export const useInterviewSession = (interviewId: string) => {
   }, [pendingNextQuestion, resetTranscript, resetTimer, clearAudio, startTimer, startListening, startRecording]);
 
   const handleSubmit = useCallback(async () => {
-    if (!currentQuestion || status !== "listening") return;
-    if (!isAnswerReady) return; // Minimum speech guard
+    if (!currentQuestion || status !== "listening" || !isAnswerReady) return;
 
     setStatus("submitting");
     stopTimer();
     stopListening();
-    stopRecording();
+    const recordedBlob = await stopRecording();
 
     let finalAnswer = transcript;
-
-    // Whisper fallback: if audio was recorded and browser STT produced fewer than
-    // 20 words (possibly dropped words due to mic gaps), try Groq Whisper for
-    // a more accurate transcript. Whisper is better at technical terms.
-    const browserWordCount = finalAnswer.trim().split(/\s+/).length;
-    if (audioBlob && browserWordCount < 20) {
+    const browserWordCount = finalAnswer.trim().split(/\s+/).filter(Boolean).length;
+    if (recordedBlob && browserWordCount < 20) {
       try {
-        const whisperRes = await transcribeAudio(audioBlob);
+        const whisperRes = await transcribeAudio(recordedBlob);
         if (whisperRes.data?.transcript && whisperRes.data.transcript.trim().length > finalAnswer.length) {
           finalAnswer = whisperRes.data.transcript;
         }
       } catch {
-        // Fallback to browser transcript if network upload fails
+        // Fallback to browser transcript if upload fails
       }
     }
 
@@ -164,50 +137,41 @@ export const useInterviewSession = (interviewId: string) => {
       });
 
       const payload = res.data;
-
       if (payload.completed) {
         setStatus("completed");
         navigate(`/interview/${interviewId}/report`);
       } else {
-        // Show the feedback panel — don't jump directly to next question
         setPendingEvaluation(payload.evaluation);
         setPendingNextQuestion(payload.nextQuestion);
-        setPendingIsFollowUp(!!payload.isFollowUp);
+        setPendingIsFollowUp(Boolean(payload.isFollowUp));
         setStatus("feedback");
       }
-    } catch (err: any) {
-      setError(err.response?.data?.message ?? "Failed to submit answer");
+    } catch (err: unknown) {
+      setError(getApiErrorMessage(err, "Failed to submit answer"));
       setStatus("listening");
       startTimer();
       startListening();
     }
   }, [
-    interviewId,
     currentQuestion,
     status,
-    transcript,
-    seconds,
     isAnswerReady,
     stopTimer,
     stopListening,
+    stopRecording,
+    transcript,
+    interviewId,
+    seconds,
+    navigate,
     startTimer,
     startListening,
-    navigate,
   ]);
-
-  const cleanUp = useCallback(() => {
-    stopListening();
-    stopTimer();
-  }, [stopListening, stopTimer]);
-
-  useEffect(() => {
-    return () => { cleanUp(); };
-  }, [cleanUp]);
 
   return {
     status,
     interview,
     currentQuestion,
+    maxQuestions,
     setCurrentQuestion,
     isLoading,
     error,
@@ -221,10 +185,10 @@ export const useInterviewSession = (interviewId: string) => {
     speechErrorMessage,
     questionNumber,
     pendingEvaluation,
+    pendingNextQuestion,
     pendingIsFollowUp,
     startInterview,
     handleSubmit,
     handleContinueToNext,
-    cleanUp,
   };
 };

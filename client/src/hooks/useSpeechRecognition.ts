@@ -8,6 +8,38 @@ export type SpeechError =
   | "no-speech"
   | "unknown";
 
+interface SpeechRecognitionAlternativeLike {
+  transcript: string;
+}
+
+interface SpeechRecognitionResultLike {
+  isFinal: boolean;
+  [index: number]: SpeechRecognitionAlternativeLike;
+}
+
+interface SpeechRecognitionEventLike {
+  results: ArrayLike<SpeechRecognitionResultLike>;
+}
+
+interface SpeechRecognitionInstance {
+  continuous: boolean;
+  interimResults: boolean;
+  lang: string;
+  onstart: (() => void) | null;
+  onend: (() => void) | null;
+  onerror: ((event: { error: string }) => void) | null;
+  onresult: ((event: SpeechRecognitionEventLike) => void) | null;
+  start: () => void;
+  stop: () => void;
+}
+
+type SpeechRecognitionCtor = new () => SpeechRecognitionInstance;
+
+type SpeechWindow = Window & {
+  SpeechRecognition?: SpeechRecognitionCtor;
+  webkitSpeechRecognition?: SpeechRecognitionCtor;
+};
+
 const ERROR_MESSAGES: Record<SpeechError, string> = {
   "not-supported": "Speech recognition is not supported in this browser. Use Chrome or Edge.",
   "permission-denied": "Microphone access was denied. Please allow microphone access and try again.",
@@ -17,25 +49,23 @@ const ERROR_MESSAGES: Record<SpeechError, string> = {
   "unknown": "An unexpected error occurred with speech recognition.",
 };
 
+function getSpeechCtor(): SpeechRecognitionCtor | undefined {
+  if (typeof window === "undefined") return undefined;
+  const w = window as SpeechWindow;
+  return w.SpeechRecognition || w.webkitSpeechRecognition;
+}
+
 export const useSpeechRecognition = () => {
   const [isListening, setIsListening] = useState(false);
   const [transcript, setTranscript] = useState("");
   const [speechError, setSpeechError] = useState<SpeechError | null>(null);
-  const recognitionRef = useRef<any>(null);
-
-  // shouldRestartRef lets us distinguish "user stopped" vs "browser auto-stopped on silence"
+  const recognitionRef = useRef<SpeechRecognitionInstance | null>(null);
   const shouldRestartRef = useRef(false);
 
-  const isSupported =
-    typeof window !== "undefined" &&
-    (!!(window as any).SpeechRecognition || !!(window as any).webkitSpeechRecognition);
+  const isSupported = Boolean(getSpeechCtor());
 
   useEffect(() => {
-    if (typeof window === "undefined") return;
-
-    const SpeechRecognition =
-      (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
-
+    const SpeechRecognition = getSpeechCtor();
     if (!SpeechRecognition) return;
 
     const recognition = new SpeechRecognition();
@@ -48,40 +78,35 @@ export const useSpeechRecognition = () => {
       setSpeechError(null);
     };
 
-    // Chrome stops recognition after ~5-10s of silence.
-    // If shouldRestart is true, we auto-restart to keep listening for long answers.
     recognition.onend = () => {
       setIsListening(false);
       if (shouldRestartRef.current) {
         try {
           recognition.start();
         } catch {
-          // Already started — ignore the InvalidStateError
+          // Already started
         }
       }
     };
 
-    recognition.onerror = (event: any) => {
-      const errorType = event.error as string;
-
-      // "no-speech" is non-fatal — Chrome fires it on long pauses but auto-restarts
-      if (errorType === "no-speech") return;
-
-      // "aborted" happens when we intentionally stop — not an error
-      if (errorType === "aborted") return;
+    recognition.onerror = (event) => {
+      const errorType = event.error;
+      if (errorType === "no-speech" || errorType === "aborted") return;
 
       const mapped: SpeechError =
-        errorType === "not-allowed" ? "permission-denied" :
-        errorType === "audio-capture" ? "audio-capture" :
-        errorType === "network" ? "network" :
-        "unknown";
+        errorType === "not-allowed"
+          ? "permission-denied"
+          : errorType === "audio-capture"
+          ? "audio-capture"
+          : errorType === "network"
+          ? "network"
+          : "unknown";
 
       setSpeechError(mapped);
       shouldRestartRef.current = false;
     };
 
-    recognition.onresult = (event: any) => {
-      // Build transcript from only the results we haven't seen yet + interim
+    recognition.onresult = (event) => {
       let finalText = "";
       let interimText = "";
       for (let i = 0; i < event.results.length; i++) {
@@ -98,39 +123,41 @@ export const useSpeechRecognition = () => {
 
     return () => {
       shouldRestartRef.current = false;
-      try { recognition.stop(); } catch { /* ignore */ }
+      try {
+        recognition.stop();
+      } catch {
+        // Ignore stop errors on unmount
+      }
     };
   }, []);
 
   const startListening = useCallback(() => {
-    if (!recognitionRef.current) return;
+    if (!recognitionRef.current) {
+      setSpeechError("not-supported");
+      return;
+    }
     setSpeechError(null);
-    setTranscript("");
     shouldRestartRef.current = true;
     try {
       recognitionRef.current.start();
-    } catch (e: any) {
-      // Already running — ignore InvalidStateError
-      if (e?.name !== "InvalidStateError") {
-        console.error("Failed to start speech recognition", e);
-      }
+    } catch {
+      // Ignore if already running
     }
   }, []);
 
   const stopListening = useCallback(() => {
-    shouldRestartRef.current = false; // Prevent auto-restart
-    if (!recognitionRef.current) return;
-    try {
-      recognitionRef.current.stop();
-    } catch { /* ignore */ }
+    shouldRestartRef.current = false;
+    if (recognitionRef.current) {
+      try {
+        recognitionRef.current.stop();
+      } catch {
+        // Ignore if not running
+      }
+    }
   }, []);
 
   const resetTranscript = useCallback(() => {
     setTranscript("");
-  }, []);
-
-  const clearError = useCallback(() => {
-    setSpeechError(null);
   }, []);
 
   return {
@@ -138,10 +165,9 @@ export const useSpeechRecognition = () => {
     transcript,
     speechError,
     speechErrorMessage: speechError ? ERROR_MESSAGES[speechError] : null,
+    isSupported,
     startListening,
     stopListening,
     resetTranscript,
-    clearError,
-    isSupported,
   };
 };

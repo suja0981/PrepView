@@ -25,3 +25,13 @@ export const resendVerificationEmail = async () => {
   const res = await api.post<{ success: boolean; message: string }>("/auth/resend-verification");
   return res.data;
 };
+
+export const forgotPassword = async (email: string) => {
+  const res = await api.post<{ success: boolean; message: string }>("/auth/forgot-password", { email });
+  return res.data;
+};
+
+export const resetPassword = async (data: { token: string; password: string }) => {
+  const res = await api.post<{ success: boolean; message: string }>("/auth/reset-password", data);
+  return res.data;
+};
