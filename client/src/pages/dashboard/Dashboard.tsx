@@ -4,10 +4,11 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { motion } from "framer-motion";
 
 import StatCard from "@/pages/dashboard/StatCard";
-import RecentInterviews from "@/pages/dashboard/RecentIntervie";
+import RecentInterviews from "@/pages/dashboard/RecentInterviews";
 import ScoreChart from "@/pages/dashboard/ScoreChart";
 import { useDashboard } from "@/hooks/useDashboard";
 import { useAuthContext } from "@/context/AuthContext";
+import { isUserPremium } from "@/lib/plan";
 
 function DashboardSkeleton() {
   return (
@@ -71,8 +72,8 @@ export default function Dashboard() {
               Welcome back, {firstName}
             </h1>
             {/* Plan badge */}
-            {user?.plan === "premium" ? (
-              <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/10 border border-amber-500/20 px-2 py-0.5 text-[10px] font-semibold text-amber-600 dark:text-amber-400">
+            {isUserPremium(user) ? (
+              <span className="inline-flex items-center gap-1 rounded-full bg-warning/10 border border-warning/20 px-2 py-0.5 text-[10px] font-semibold text-warning">
                 <Crown size={9} /> Premium
               </span>
             ) : (
@@ -82,7 +83,7 @@ export default function Dashboard() {
             )}
           </div>
           <p className="mt-0.5 text-[13px] text-muted-foreground">
-            Here's how your practice is going.
+            Here’s how your practice is going.
           </p>
         </div>
 
@@ -120,7 +121,7 @@ export default function Dashboard() {
       </div>
 
       {/* Upgrade CTA — free users only */}
-      {user?.plan !== "premium" && (
+      {!isUserPremium(user) && (
         <motion.div
           initial={{ opacity: 0, y: 6 }}
           animate={{ opacity: 1, y: 0 }}
@@ -132,8 +133,8 @@ export default function Dashboard() {
               <Zap size={14} className="text-primary" />
             </div>
             <div>
-              <p className="text-[13px] font-semibold text-foreground">Voice, DSA & unlimited interviews</p>
-              <p className="text-[12px] text-muted-foreground">Upgrade to Premium for $9/month</p>
+              <p className="text-[13px] font-semibold text-foreground">Voice, System Design & unlimited interviews</p>
+              <p className="text-[12px] text-muted-foreground">Upgrade to Premium for ₹799/month</p>
             </div>
           </div>
           <Link
@@ -202,7 +203,7 @@ export default function Dashboard() {
           <div className="rounded-xl border border-border bg-card p-5 space-y-4">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <Target size={15} className="text-amber-500" />
+                <Target size={15} className="text-warning" />
                 <h3 className="text-sm font-medium text-foreground">Recurring Weak Topics</h3>
               </div>
               <span className="text-[11px] text-muted-foreground">Focus areas</span>
@@ -214,11 +215,13 @@ export default function Dashboard() {
                   <div key={item.topic} className="space-y-1">
                     <div className="flex items-center justify-between text-[12px]">
                       <span className="font-medium text-foreground truncate max-w-[240px]">{item.topic}</span>
-                      <span className="font-mono text-muted-foreground text-[11px]">{item.count} flag{item.count > 1 ? "s" : ""}</span>
+                      <span className="text-muted-foreground text-[11px]">
+                        <span className="font-mono tabular-nums">{item.count}</span> flag{item.count > 1 ? "s" : ""}
+                      </span>
                     </div>
                     <div className="w-full bg-secondary rounded-full h-1.5 overflow-hidden">
                       <div
-                        className="bg-amber-500/80 h-full rounded-full"
+                        className="bg-warning/80 h-full rounded-full"
                         style={{ width: `${Math.min(100, Math.max(15, (item.count / (stats.weakTopics?.[0]?.count || 1)) * 100))}%` }}
                       />
                     </div>
@@ -246,7 +249,7 @@ export default function Dashboard() {
               <div className="space-y-3">
                 {stats.scoreByType.map((item) => {
                   const pct = Math.round(item.avgScore);
-                  const color = pct >= 70 ? "bg-emerald-500" : pct >= 50 ? "bg-amber-500" : "bg-red-500";
+                  const color = pct >= 70 ? "bg-success" : pct >= 50 ? "bg-warning" : "bg-destructive";
                   return (
                     <div key={item.type} className="space-y-1">
                       <div className="flex items-center justify-between text-[12px]">

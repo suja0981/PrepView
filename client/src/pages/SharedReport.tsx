@@ -8,8 +8,8 @@ import {
   CompetencyRing,
   ScoreBadge,
   QABreakdownList,
-  computeInterviewDuration,
 } from "@/components/report/ReportSections";
+import { computeInterviewDuration } from "@/components/report/reportHelpers";
 
 export default function SharedReport() {
   const { shareToken } = useParams<{ shareToken: string }>();
@@ -142,15 +142,15 @@ export default function SharedReport() {
         {/* Strengths & Areas to Improve */}
         <StaggerContainer stagger={0.08} className="grid gap-4 md:grid-cols-2">
           <StaggerItem>
-            <div className="rounded-xl border border-emerald-500/20 bg-emerald-500/5 p-5 space-y-3">
+            <div className="rounded-xl border border-success/20 bg-success/5 p-5 space-y-3">
               <div className="flex items-center gap-2">
-                <CheckCircle size={14} className="text-emerald-500 shrink-0" />
+                <CheckCircle size={14} className="text-success shrink-0" />
                 <p className="text-sm font-semibold text-foreground">Key Strengths</p>
               </div>
               {report.strengths?.length > 0 ? (
                 <ul className="space-y-2">
                   {report.strengths.map((s: string, i: number) => (
-                    <li key={i} className="text-[13px] text-muted-foreground leading-relaxed pl-4 relative before:absolute before:left-0 before:top-2 before:h-1.5 before:w-1.5 before:rounded-full before:bg-emerald-400">{s}</li>
+                    <li key={i} className="text-[13px] text-muted-foreground leading-relaxed pl-4 relative before:absolute before:left-0 before:top-2 before:h-1.5 before:w-1.5 before:rounded-full before:bg-success">{s}</li>
                   ))}
                 </ul>
               ) : (
@@ -160,15 +160,15 @@ export default function SharedReport() {
           </StaggerItem>
 
           <StaggerItem>
-            <div className="rounded-xl border border-amber-500/20 bg-amber-500/5 p-5 space-y-3">
+            <div className="rounded-xl border border-warning/20 bg-warning/5 p-5 space-y-3">
               <div className="flex items-center gap-2">
-                <TrendingUp size={14} className="text-amber-500 shrink-0" />
+                <TrendingUp size={14} className="text-warning shrink-0" />
                 <p className="text-sm font-semibold text-foreground">Areas to Improve</p>
               </div>
               {report.improvements?.length > 0 ? (
                 <ul className="space-y-2">
                   {report.improvements.map((s: string, i: number) => (
-                    <li key={i} className="text-[13px] text-muted-foreground leading-relaxed pl-4 relative before:absolute before:left-0 before:top-2 before:h-1.5 before:w-1.5 before:rounded-full before:bg-amber-400">{s}</li>
+                    <li key={i} className="text-[13px] text-muted-foreground leading-relaxed pl-4 relative before:absolute before:left-0 before:top-2 before:h-1.5 before:w-1.5 before:rounded-full before:bg-warning">{s}</li>
                   ))}
                 </ul>
               ) : (

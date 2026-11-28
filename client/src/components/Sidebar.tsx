@@ -1,9 +1,10 @@
 import { Link, useLocation } from "react-router-dom";
 import {
   LayoutDashboard, Plus, FileSearch, X, Crown,
-  Sparkles, CreditCard, ChevronRight, HelpCircle, History, User
+  Sparkles, CreditCard, ChevronRight, History, User
 } from "lucide-react";
 import { useAuthContext } from "@/context/AuthContext";
+import { isUserPremium } from "@/lib/plan";
 import { motion } from "framer-motion";
 
 interface SidebarProps {
@@ -26,7 +27,7 @@ const secondaryNav = [
 export default function Sidebar({ isOpen, setIsOpen }: SidebarProps) {
   const location = useLocation();
   const { user } = useAuthContext();
-  const isPremium = user?.plan === "premium";
+  const isPremium = isUserPremium(user);
 
   const isActive = (path: string) => {
     if (path === "/dashboard") return location.pathname === "/dashboard";
@@ -38,14 +39,14 @@ export default function Sidebar({ isOpen, setIsOpen }: SidebarProps) {
       {/* Mobile Backdrop */}
       {isOpen && (
         <div
-          className="fixed inset-0 z-40 bg-background/80 backdrop-blur-md md:hidden"
+          className="fixed inset-0 z-40 bg-background/90 md:hidden"
           onClick={() => setIsOpen(false)}
         />
       )}
 
       {/* Sidebar Container */}
       <aside
-        className={`fixed inset-y-0 left-0 z-50 flex w-64 flex-col border-r border-border/60 bg-card/95 backdrop-blur-xl transition-transform duration-300 md:relative md:translate-x-0 ${
+        className={`fixed inset-y-0 left-0 z-50 flex w-64 flex-col border-r border-border bg-card transition-transform duration-300 md:relative md:translate-x-0 ${
           isOpen ? "translate-x-0" : "-translate-x-full"
         }`}
       >
@@ -160,9 +161,9 @@ export default function Sidebar({ isOpen, setIsOpen }: SidebarProps) {
         {/* Sidebar Footer Widget */}
         <div className="p-3 border-t border-border/50">
           {isPremium ? (
-            <div className="rounded-xl border border-amber-500/20 bg-amber-500/5 p-3 flex items-center justify-between">
+            <div className="rounded-xl border border-warning/20 bg-warning/5 p-3 flex items-center justify-between">
               <div className="flex items-center gap-2.5">
-                <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-amber-500/10 text-amber-500">
+                <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-warning/10 text-warning">
                   <Crown size={14} />
                 </div>
                 <div>
@@ -177,7 +178,7 @@ export default function Sidebar({ isOpen, setIsOpen }: SidebarProps) {
                 <span className="inline-flex items-center gap-1 text-xs font-semibold text-primary">
                   <Sparkles size={11} /> Pro Features
                 </span>
-                <span className="text-[11px] text-muted-foreground font-mono">$9/mo</span>
+                <span className="text-[11px] text-muted-foreground">₹799/mo</span>
               </div>
               <p className="text-[11px] text-muted-foreground leading-relaxed">
                 Access Voice mode, System Design, and unlimited practice sessions.

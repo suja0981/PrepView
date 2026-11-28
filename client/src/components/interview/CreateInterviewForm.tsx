@@ -1,5 +1,5 @@
 import { useNavigate, Link } from "react-router-dom";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
 import { useState } from "react";
@@ -13,6 +13,9 @@ import { Input } from "@/components/ui/input";
 import { createInterviewSchema, type CreateInterviewSchema } from "@/schemas/interview.schema";
 import { useCreateInterview } from "@/hooks/useInterview";
 import { useAuthContext } from "@/context/AuthContext";
+import { getApiErrorMessage } from "@/api/axios";
+import { isUserPremium } from "@/lib/plan";
+import { MAX_QUESTIONS } from "@/types/interview";
 
 const ROLE_PRESETS = [
   { label: "Frontend Dev",     role: "Frontend Software Engineer",     techStacks: "React, TypeScript, JavaScript, CSS, Browser APIs",       type: "technical" as const },
@@ -49,7 +52,7 @@ export default function CreateInterviewForm({ mode }: { mode: "text" | "voice" }
   const navigate = useNavigate();
   const mutation = useCreateInterview();
   const { user } = useAuthContext();
-  const isPremium = user?.plan === "premium";
+  const isPremium = isUserPremium(user);
   const [selectedPreset, setSelectedPreset] = useState<string | null>(null);
   const isVoice = mode === "voice";
 
@@ -77,27 +80,27 @@ export default function CreateInterviewForm({ mode }: { mode: "text" | "voice" }
       const res = await mutation.mutateAsync({ ...values, mode });
       toast.success(isVoice ? "Voice interview session created" : "Interview session created");
       navigate(`/interview/${res.data.interview._id}`);
-    } catch (error: any) {
-      toast.error(error.response?.data?.error?.message ?? "Failed to create interview");
+    } catch (error: unknown) {
+      toast.error(getApiErrorMessage(error, "Failed to create interview"));
     }
   }
 
-  const selectedDifficulty = form.watch("difficulty");
-  const selectedType = form.watch("type");
+  const selectedDifficulty = useWatch({ control: form.control, name: "difficulty" });
+  const selectedType = useWatch({ control: form.control, name: "type" });
 
   if (isVoice && !isPremium) {
     return (
       <div className="flex min-h-[calc(100vh-56px)] items-center justify-center px-6">
         <div className="mx-auto max-w-sm text-center space-y-6">
           <div className="flex justify-center">
-            <div className="flex h-16 w-16 items-center justify-center rounded-full bg-amber-500/10 border border-amber-500/20">
-              <Crown size={28} className="text-amber-500" />
+            <div className="flex h-16 w-16 items-center justify-center rounded-full bg-warning/10 border border-warning/20">
+              <Crown size={28} className="text-warning" />
             </div>
           </div>
           <div>
             <h1 className="text-xl font-semibold tracking-tight">Voice Interview is Premium</h1>
             <p className="mt-2 text-[13px] text-muted-foreground leading-relaxed">
-              Voice interviews, System Design, and unlimited sessions are available on the Premium plan for $9/month.
+              Voice interviews, System Design, and unlimited sessions are available on the Premium plan for ₹799/month.
             </p>
           </div>
           <div className="flex flex-col gap-2">
@@ -234,7 +237,7 @@ export default function CreateInterviewForm({ mode }: { mode: "text" | "voice" }
                         <Icon size={15} className="text-muted-foreground/50" />
                         <span className="text-[13px] font-semibold leading-tight text-muted-foreground">{label}</span>
                         <span className="text-[11px] text-muted-foreground/60 leading-tight">{desc}</span>
-                        <span className="absolute top-2 right-2 inline-flex items-center gap-0.5 rounded-full bg-amber-500/10 border border-amber-500/20 px-1.5 py-0.5 text-[9px] font-bold text-amber-600 dark:text-amber-400">
+                        <span className="absolute top-2 right-2 inline-flex items-center gap-0.5 rounded-full bg-warning/10 border border-warning/20 px-1.5 py-0.5 text-[9px] font-bold text-warning">
                           <Crown size={8} /> Pro
                         </span>
                       </Link>
@@ -278,10 +281,10 @@ export default function CreateInterviewForm({ mode }: { mode: "text" | "voice" }
                         className="flex flex-col items-start gap-0.5 rounded-lg border border-border/50 px-4 py-3 text-left opacity-60 hover:opacity-80 transition-opacity relative"
                       >
                         <span className="text-[13px] font-semibold text-muted-foreground flex items-center gap-1">
-                          {label} <Lock size={10} className="text-amber-500" />
+                          {label} <Lock size={10} className="text-warning" />
                         </span>
                         <span className="text-[11px] text-muted-foreground/60">{desc}</span>
-                        <span className="absolute top-2 right-2 inline-flex items-center gap-0.5 rounded-full bg-amber-500/10 border border-amber-500/20 px-1.5 py-0.5 text-[9px] font-bold text-amber-600 dark:text-amber-400">
+                        <span className="absolute top-2 right-2 inline-flex items-center gap-0.5 rounded-full bg-warning/10 border border-warning/20 px-1.5 py-0.5 text-[9px] font-bold text-warning">
                           <Crown size={8} /> Pro
                         </span>
                       </Link>
@@ -320,12 +323,12 @@ export default function CreateInterviewForm({ mode }: { mode: "text" | "voice" }
                 <span className="h-3 w-px bg-border" />
                 <span className="capitalize">{selectedDifficulty}</span>
                 <span className="h-3 w-px bg-border" />
-                <span>{isVoice ? "Voice" : "Text"} mode (7 to 12 questions)</span>
+                <span>{isVoice ? "Voice" : "Text"} mode (up to {MAX_QUESTIONS} questions)</span>
               </div>
             </div>
             <Button type="submit" disabled={mutation.isPending} className="shrink-0 h-9 px-5 text-[13px] font-medium">
               {mutation.isPending
-                ? <><Loader2 size={14} className="mr-1.5 animate-spin" /> Generating...</>
+                ? <><Loader2 size={14} className="mr-1.5 animate-spin" /> Generating…</>
                 : "Start session"
               }
             </Button>

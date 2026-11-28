@@ -2,14 +2,15 @@ import { useParams, Link } from "react-router-dom";
 import { Loader2, ArrowLeft, Download, CheckCircle, TrendingUp, Clock, Sparkles, Share2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { getApiErrorMessage } from "@/api/axios";
 import { useInterviewDetails } from "@/hooks/useInterview";
 import { FadeIn, StaggerContainer, StaggerItem } from "@/components/ui/motion";
 import {
   CompetencyRing,
   ScoreBadge,
   QABreakdownList,
-  computeInterviewDuration,
 } from "@/components/report/ReportSections";
+import { computeInterviewDuration } from "@/components/report/reportHelpers";
 
 export default function Report() {
   const { id } = useParams<{ id: string }>();
@@ -28,7 +29,7 @@ export default function Report() {
       <div className="mx-auto flex min-h-[calc(100vh-56px)] max-w-sm flex-col items-center justify-center px-6 text-center">
         <p className="text-sm font-medium">Report not found</p>
         <p className="mt-1 text-[13px] text-muted-foreground">
-          {error ? (error as any).response?.data?.message : "This interview may not be completed yet."}
+          {error ? getApiErrorMessage(error, "Report could not be loaded.") : "This interview may not be completed yet."}
         </p>
         <Button asChild variant="outline" size="sm" className="mt-4">
           <Link to="/dashboard"><ArrowLeft size={13} className="mr-1.5" /> Dashboard</Link>
@@ -166,11 +167,11 @@ export default function Report() {
             </div>
             {voiceStats?.wpm ? (
               <p className="text-[13px] text-muted-foreground leading-relaxed">
-                Your voice responses averaged <span className="font-mono font-semibold text-foreground">{voiceStats.wpm} WPM</span> (avg speaking pace). Maintain a natural pace between 120–160 WPM during live engineering interviews for maximum clarity.
+                Your voice responses averaged <span className="font-semibold text-foreground"><span className="font-mono tabular-nums">{voiceStats.wpm}</span> WPM</span> (avg speaking pace). Maintain a natural pace between 120–160 WPM during live engineering interviews for maximum clarity.
               </p>
             ) : (
               <p className="text-[13px] text-muted-foreground leading-relaxed">
-                Speaking pace: <span className="font-mono font-semibold text-foreground">N/A (insufficient data)</span>.
+                Speaking pace: <span className="font-semibold text-foreground">N/A (insufficient data)</span>.
               </p>
             )}
           </div>
@@ -180,15 +181,15 @@ export default function Report() {
       {/* Strengths & Areas to Improve */}
       <StaggerContainer stagger={0.08} className="grid gap-4 md:grid-cols-2">
         <StaggerItem>
-          <div className="rounded-xl border border-emerald-500/20 bg-emerald-500/5 p-5 space-y-3">
+          <div className="rounded-xl border border-success/20 bg-success/5 p-5 space-y-3">
             <div className="flex items-center gap-2">
-              <CheckCircle size={14} className="text-emerald-500 shrink-0" />
+              <CheckCircle size={14} className="text-success shrink-0" />
               <p className="text-sm font-semibold text-foreground">Key Strengths</p>
             </div>
             {report.strengths?.length > 0 ? (
               <ul className="space-y-2">
                 {report.strengths.map((s: string, i: number) => (
-                  <li key={i} className="text-[13px] text-muted-foreground leading-relaxed pl-4 relative before:absolute before:left-0 before:top-2 before:h-1.5 before:w-1.5 before:rounded-full before:bg-emerald-400">{s}</li>
+                  <li key={i} className="text-[13px] text-muted-foreground leading-relaxed pl-4 relative before:absolute before:left-0 before:top-2 before:h-1.5 before:w-1.5 before:rounded-full before:bg-success">{s}</li>
                 ))}
               </ul>
             ) : (
@@ -198,15 +199,15 @@ export default function Report() {
         </StaggerItem>
 
         <StaggerItem>
-          <div className="rounded-xl border border-amber-500/20 bg-amber-500/5 p-5 space-y-3">
+          <div className="rounded-xl border border-warning/20 bg-warning/5 p-5 space-y-3">
             <div className="flex items-center gap-2">
-              <TrendingUp size={14} className="text-amber-500 shrink-0" />
+              <TrendingUp size={14} className="text-warning shrink-0" />
               <p className="text-sm font-semibold text-foreground">Areas to Improve</p>
             </div>
             {report.improvements?.length > 0 ? (
               <ul className="space-y-2">
                 {report.improvements.map((s: string, i: number) => (
-                  <li key={i} className="text-[13px] text-muted-foreground leading-relaxed pl-4 relative before:absolute before:left-0 before:top-2 before:h-1.5 before:w-1.5 before:rounded-full before:bg-amber-400">{s}</li>
+                  <li key={i} className="text-[13px] text-muted-foreground leading-relaxed pl-4 relative before:absolute before:left-0 before:top-2 before:h-1.5 before:w-1.5 before:rounded-full before:bg-warning">{s}</li>
                 ))}
               </ul>
             ) : (

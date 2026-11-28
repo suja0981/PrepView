@@ -32,8 +32,8 @@ export default function ScoreChart({ data }: ScoreChartProps) {
     >
       <div className="flex items-center justify-between mb-4">
         <h3 className="text-sm font-medium text-foreground">Performance trend</h3>
-        <span className="text-[11px] text-muted-foreground font-mono tabular-nums">
-          {data.length} session{data.length !== 1 ? "s" : ""}
+        <span className="text-[11px] text-muted-foreground">
+          <span className="font-mono tabular-nums">{data.length}</span> session{data.length !== 1 ? "s" : ""}
         </span>
       </div>
       <div className="h-56 sm:h-64 w-full">
@@ -70,7 +70,7 @@ export default function ScoreChart({ data }: ScoreChartProps) {
               }}
               itemStyle={{ color: "var(--primary)", fontWeight: 600 }}
               labelStyle={{ color: "var(--muted-foreground)", marginBottom: "4px" }}
-              formatter={(value: any) => [`${Math.round(Number(value))}%`, "Score"]}
+              formatter={(value) => [`${Math.round(Number(value ?? 0))}%`, "Score"]}
             />
             <Area
               type="monotone"

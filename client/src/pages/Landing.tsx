@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import {
-  Mic, BarChart3, MessageSquare, FileText, Map,
+  Mic, BarChart3, FileText, Map,
   ArrowRight, ChevronDown, Check, Crown,
   Brain, Terminal, ShieldCheck,
 } from "lucide-react";
@@ -33,7 +33,7 @@ const DEMO_SAMPLES: DemoSample[] = [
     difficulty: "Medium",
     question: "Design a distributed rate limiter that handles 50k requests/second per region with minimal latency overhead.",
     transcript:
-      "I'd place an API gateway layer backed by Redis using a Sliding Window Counter or Token Bucket via atomic Lua scripts to avoid race conditions, falling back to local memory if Redis partitions...",
+      "I'd place an API gateway layer backed by Redis using a Sliding Window Counter or Token Bucket via atomic Lua scripts to avoid race conditions, falling back to local memory if Redis partitions…",
     wordCount: 31,
     duration: "02:14",
     scores: { technical: 88, reasoning: 84, communication: 80 },
@@ -45,7 +45,7 @@ const DEMO_SAMPLES: DemoSample[] = [
     difficulty: "Hard",
     question: "How does Node.js handle I/O concurrency on a single thread, and when would you offload work to Worker Threads?",
     transcript:
-      "The V8 main thread delegates async I/O operations to libuv's thread pool and OS kernel selectors like epoll or kqueue. CPU-bound tasks like crypto hashing or image resizing block the event loop and belong in Worker Threads...",
+      "The V8 main thread delegates async I/O operations to libuv's thread pool and OS kernel selectors like epoll or kqueue. CPU-bound tasks like crypto hashing or image resizing block the event loop and belong in Worker Threads…",
     wordCount: 36,
     duration: "01:48",
     scores: { technical: 92, reasoning: 86, communication: 88 },
@@ -78,8 +78,8 @@ const features = [
   },
   {
     icon: BarChart3,
-    title: "70B Evaluation Grading",
-    desc: "Fast 8B prompts keep sessions snappy while 70B models grade technical accuracy, reasoning, and communication.",
+    title: "Structured Evaluation Grading",
+    desc: "Fast prompt generation keeps sessions responsive while deeper rubric scoring evaluates technical accuracy, reasoning, and communication.",
   },
   {
     icon: FileText,
@@ -88,7 +88,7 @@ const features = [
   },
   {
     icon: Terminal,
-    title: "250+ Curated Question Bank",
+    title: "67+ Curated Question Bank",
     desc: "Tag-indexed questions across Frontend, Backend, Fullstack, DevOps, Behavioral, and System Design.",
   },
   {
@@ -106,7 +106,7 @@ const steps = [
   },
   {
     number: "02",
-    title: "Complete 10-question round",
+    title: "Complete 12-question round",
     desc: "Respond by voice or text. Sessions persist automatically so you can pause or resume anytime.",
   },
   {
@@ -123,11 +123,11 @@ const faqs = [
   },
   {
     q: "What formats does PrepView support?",
-    a: "Technical, Behavioral, DSA (with complexity analysis), System Design, and Mixed interviews — optionally tailored to specific target companies.",
+    a: "Technical, Behavioral, System Design, and Mixed interviews — optionally tailored to specific target companies.",
   },
   {
     q: "How are questions selected and evaluated?",
-    a: "PrepView pairs a curated 250+ tag-based question bank with fast LLM generation to avoid duplicates, then grades answers using a 70B reasoning model.",
+    a: "PrepView pairs a curated 67+ tag-based question bank with fast LLM generation to avoid duplicates, then scores answers across technical depth, communication, and reasoning.",
   },
   {
     q: "Can I pause or refresh mid-interview?",
@@ -249,7 +249,7 @@ export default function Landing() {
                 })}
               </div>
               <div className="flex items-center gap-3 font-mono text-xs text-muted-foreground">
-                <span>Q02 / 10</span>
+                <span>Q02 / 12</span>
                 <span className="text-border">|</span>
                 <span>{activeDemo.duration}</span>
               </div>
@@ -276,7 +276,7 @@ export default function Landing() {
               <div className="rounded-lg border border-border bg-background/60 p-4 space-y-1.5">
                 <div className="flex items-center justify-between text-xs">
                   <span className="text-muted-foreground font-medium">Candidate Response</span>
-                  <span className="text-emerald-500 font-medium tabular-nums">{activeDemo.wordCount} words</span>
+                  <span className="text-success font-medium tabular-nums">{activeDemo.wordCount} words</span>
                 </div>
                 <p className="text-[13px] text-muted-foreground leading-relaxed">
                   "{activeDemo.transcript}"
@@ -288,7 +288,7 @@ export default function Landing() {
                 <div className="grid grid-cols-3 gap-3 text-center sm:text-left sm:flex sm:items-center sm:justify-between">
                   <div className="flex flex-col sm:flex-row sm:items-center sm:gap-2">
                     <span className="text-xs text-muted-foreground">Technical</span>
-                    <span className="font-mono text-sm font-semibold text-emerald-500">
+                    <span className="font-mono text-sm font-semibold text-success">
                       {activeDemo.scores.technical}%
                     </span>
                   </div>
@@ -300,7 +300,7 @@ export default function Landing() {
                   </div>
                   <div className="flex flex-col sm:flex-row sm:items-center sm:gap-2">
                     <span className="text-xs text-muted-foreground">Communication</span>
-                    <span className="font-mono text-sm font-semibold text-emerald-500">
+                    <span className="font-mono text-sm font-semibold text-success">
                       {activeDemo.scores.communication}%
                     </span>
                   </div>
@@ -393,7 +393,7 @@ export default function Landing() {
                 <div>
                   <p className="text-xs font-medium text-muted-foreground">Free Tier</p>
                   <div className="flex items-baseline gap-1 mt-1">
-                    <span className="font-mono text-3xl font-bold tracking-tight">$0</span>
+                    <span className="font-mono text-3xl font-bold tracking-tight">₹0</span>
                     <span className="text-xs text-muted-foreground">/month</span>
                   </div>
                 </div>
@@ -424,7 +424,7 @@ export default function Landing() {
                   <div>
                     <p className="text-xs font-medium text-primary">Premium</p>
                     <div className="flex items-baseline gap-1 mt-1">
-                      <span className="font-mono text-3xl font-bold tracking-tight">$9</span>
+                      <span className="font-mono text-3xl font-bold tracking-tight">₹799</span>
                       <span className="text-xs text-muted-foreground">/month</span>
                     </div>
                   </div>
@@ -435,7 +435,7 @@ export default function Landing() {
                 <ul className="space-y-2.5 flex-1">
                   {[
                     "Unlimited text & voice interviews",
-                    "DSA (with complexity analysis) & System Design",
+                    "System Design & mixed-format interviews",
                     "Hard difficulty & company tailoring",
                     "Unlimited ATS resume evaluations",
                     "Verified shareable performance reports",
@@ -482,7 +482,7 @@ export default function Landing() {
       <section className="mx-auto max-w-6xl px-4 sm:px-6 pb-20 sm:pb-24">
         <FadeIn>
           <div className="rounded-xl border border-border bg-card px-6 py-12 sm:py-16 text-center">
-            <div className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-500 mb-3">
+            <div className="inline-flex items-center gap-1.5 text-xs font-medium text-success mb-3">
               <ShieldCheck size={14} />
               <span>Ready in 30 seconds</span>
             </div>

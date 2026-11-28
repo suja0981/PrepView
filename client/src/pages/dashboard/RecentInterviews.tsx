@@ -8,9 +8,9 @@ interface Props {
 }
 
 const statusStyles: Record<string, { text: string; dot: string }> = {
-  completed: { text: "Completed", dot: "bg-emerald-400" },
-  pending: { text: "Pending", dot: "bg-amber-400" },
-  in_progress: { text: "In progress", dot: "bg-blue-400" },
+  completed: { text: "Completed", dot: "bg-success" },
+  pending: { text: "Pending", dot: "bg-warning" },
+  in_progress: { text: "In progress", dot: "bg-primary" },
 };
 
 export default function RecentInterviews({ interviews }: Props) {
@@ -34,7 +34,7 @@ export default function RecentInterviews({ interviews }: Props) {
             ? `/interview/${interview._id}/report`
             : `/interview/${interview._id}`;
 
-        const isVoice = (interview as any).mode === "voice";
+        const isVoice = interview.mode === "voice";
         const timeAgo = getRelativeTime(interview.createdAt);
 
         return (

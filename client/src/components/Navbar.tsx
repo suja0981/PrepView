@@ -8,6 +8,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { useAuthContext } from "@/context/AuthContext";
 import { useLogout } from "@/hooks/useAuth";
 import { useTheme } from "@/context/ThemeContext";
+import { isUserPremium } from "@/lib/plan";
 import { toast } from "sonner";
 
 interface NavbarProps {
@@ -57,10 +58,10 @@ export default function Navbar({ onMenuClick }: NavbarProps) {
     ? user.name.split(" ").map((w: string) => w[0]).join("").toUpperCase().slice(0, 2)
     : "PV";
 
-  const isPremium = user?.plan === "premium";
+  const isPremium = isUserPremium(user);
 
   return (
-    <header className="sticky top-0 z-40 border-b border-border bg-background/85 backdrop-blur-md">
+    <header className="sticky top-0 z-40 border-b border-border bg-background">
       <div className="flex h-14 items-center justify-between px-4 sm:px-6">
 
         {/* Left Section — Mobile Menu & Brand */}
@@ -131,7 +132,7 @@ export default function Navbar({ onMenuClick }: NavbarProps) {
               <div className="relative flex h-8 w-8 items-center justify-center rounded-full bg-primary/10 text-[12px] font-bold text-primary border border-primary/20">
                 {initials}
                 {isPremium && (
-                  <span className="absolute -top-0.5 -right-0.5 flex h-3.5 w-3.5 items-center justify-center rounded-full bg-amber-500 text-white shadow-xs">
+                  <span className="absolute -top-0.5 -right-0.5 flex h-3.5 w-3.5 items-center justify-center rounded-full bg-warning text-primary-foreground">
                     <Crown size={8} />
                   </span>
                 )}
@@ -152,7 +153,7 @@ export default function Navbar({ onMenuClick }: NavbarProps) {
                   animate={{ opacity: 1, y: 0, scale: 1 }}
                   exit={{ opacity: 0, y: 4, scale: 0.96 }}
                   transition={{ duration: 0.15, ease: "easeOut" }}
-                  className="absolute right-0 mt-2 w-60 rounded-2xl border border-border/80 bg-card shadow-xl overflow-hidden z-50"
+                  className="absolute right-0 mt-2 w-60 rounded-2xl border border-border bg-card overflow-hidden z-50"
                 >
                   {/* User Profile Header */}
                   <div className="px-4 py-3 bg-secondary/30 border-b border-border/50">
@@ -170,7 +171,7 @@ export default function Navbar({ onMenuClick }: NavbarProps) {
                     <div className="mt-2.5 pt-2 border-t border-border/40 flex items-center justify-between">
                       <span className="text-xs font-medium text-muted-foreground">Plan</span>
                       {isPremium ? (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/10 border border-amber-500/20 px-2 py-0.5 text-[10px] font-semibold text-amber-500">
+                        <span className="inline-flex items-center gap-1 rounded-full bg-warning/10 border border-warning/20 px-2 py-0.5 text-[10px] font-semibold text-warning">
                           <Crown size={10} /> Pro Plan
                         </span>
                       ) : (
@@ -196,7 +197,7 @@ export default function Navbar({ onMenuClick }: NavbarProps) {
                       <Link
                         to="/pricing"
                         onClick={() => setDropdownOpen(false)}
-                        className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-[13px] font-medium text-amber-500 transition-colors hover:bg-amber-500/10"
+                        className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-[13px] font-medium text-warning transition-colors hover:bg-warning/10"
                       >
                         <Crown size={14} />
                         Manage Subscription
@@ -220,7 +221,7 @@ export default function Navbar({ onMenuClick }: NavbarProps) {
                       className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-[13px] text-destructive transition-colors hover:bg-destructive/10"
                     >
                       <LogOut size={14} />
-                      {logoutMutation.isPending ? "Logging out..." : "Log out"}
+                      {logoutMutation.isPending ? "Logging out…" : "Log out"}
                     </button>
                   </div>
                 </motion.div>

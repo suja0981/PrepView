@@ -10,7 +10,7 @@ const showcaseItems = [
     icon: Mic,
     title: "Voice Interviews",
     desc: "Speak your answers naturally. AI listens, evaluates in real-time, and adapts follow-up questions based on weak spots.",
-    stat: "10 questions",
+    stat: "12 questions",
     statLabel: "per session",
   },
   {

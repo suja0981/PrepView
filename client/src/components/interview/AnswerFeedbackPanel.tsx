@@ -1,21 +1,14 @@
 import { CheckCircle2, AlertCircle, Zap, ChevronRight } from "lucide-react";
 import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
-
-interface EvaluationSummary {
-  overallScore: number;
-  technicalAccuracy: number;
-  reasoning: number;
-  communication: number;
-  feedback: string;
-}
+import type { EvaluationSummary } from "@/types/interview";
+import { scoreColor } from "../report/reportHelpers";
 
 function ScoreCell({ label, value }: { label: string; value: number }) {
   const pct = Math.round(value * 10);
-  const color = pct >= 70 ? "text-emerald-500" : pct >= 50 ? "text-amber-500" : "text-red-400";
   return (
     <div className="flex flex-col items-center gap-0.5">
-      <span className={`text-lg font-bold tabular-nums font-mono ${color}`}>{pct}%</span>
+      <span className={`text-lg font-bold tabular-nums font-mono ${scoreColor(value)}`}>{pct}%</span>
       <span className="text-[11px] text-muted-foreground font-medium">{label}</span>
     </div>
   );
@@ -70,12 +63,16 @@ export default function AnswerFeedbackPanel({
         <div className="rounded-xl border border-border/80 bg-card p-4 flex items-center justify-between text-[12.5px]">
           <div className="flex items-center gap-2">
             <span className="text-muted-foreground font-medium">Speech Pace:</span>
-            <span className="font-mono font-semibold text-foreground">{metrics.wpm} WPM</span>
-            <span className={`text-[10px] font-mono px-2 py-0.5 rounded-full border ${
-              metrics.wpmStatus === "optimal"
-                ? "bg-emerald-500/10 text-emerald-500 border-emerald-500/20"
-                : "bg-amber-500/10 text-amber-500 border-amber-500/20"
-            }`}>
+            <span className="font-semibold text-foreground">
+              <span className="font-mono tabular-nums">{metrics.wpm}</span> WPM
+            </span>
+            <span
+              className={`text-[10px] px-2 py-0.5 rounded-full border ${
+                metrics.wpmStatus === "optimal"
+                  ? "bg-success/10 text-success border-success/20"
+                  : "bg-warning/10 text-warning border-warning/20"
+              }`}
+            >
               {metrics.wpmStatus}
             </span>
           </div>
@@ -89,10 +86,11 @@ export default function AnswerFeedbackPanel({
       {/* AI feedback */}
       <div className="rounded-xl border border-border bg-card p-5 space-y-2">
         <div className="flex items-center gap-2">
-          {isStrong
-            ? <CheckCircle2 size={14} className="text-emerald-500 shrink-0" />
-            : <AlertCircle size={14} className="text-amber-500 shrink-0" />
-          }
+          {isStrong ? (
+            <CheckCircle2 size={14} className="text-success shrink-0" />
+          ) : (
+            <AlertCircle size={14} className="text-warning shrink-0" />
+          )}
           <p className="text-xs font-semibold text-foreground">AI Feedback</p>
         </div>
         <p className="text-[13px] text-muted-foreground leading-relaxed">{evaluation.feedback}</p>
@@ -100,9 +98,9 @@ export default function AnswerFeedbackPanel({
 
       {/* Follow-up warning */}
       {isFollowUp && (
-        <div className="flex items-center gap-2 rounded-xl border border-amber-500/20 bg-amber-500/8 px-4 py-2.5">
-          <Zap size={13} className="text-amber-500 shrink-0" />
-          <p className="text-[12px] text-amber-600 dark:text-amber-400">
+        <div className="flex items-center gap-2 rounded-xl border border-warning/20 bg-warning/10 px-4 py-2.5">
+          <Zap size={13} className="text-warning shrink-0" />
+          <p className="text-[12px] text-warning">
             The next question probes this same topic more deeply.
           </p>
         </div>

@@ -11,7 +11,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { useAuthContext } from "@/context/AuthContext";
-import { api } from "@/api/axios";
+import { api, getApiErrorMessage } from "@/api/axios";
+import { isUserPremium } from "@/lib/plan";
 
 const profileSchema = z.object({ name: z.string().min(2, "Name must be at least 2 characters") });
 type ProfileSchema = z.infer<typeof profileSchema>;
@@ -19,7 +20,7 @@ type ProfileSchema = z.infer<typeof profileSchema>;
 const passwordSchema = z
   .object({
     currentPassword: z.string().min(1, "Required"),
-    newPassword: z.string().min(6, "Password must be at least 6 characters"),
+    newPassword: z.string().min(8, "Password must be at least 8 characters"),
     confirmPassword: z.string().min(1, "Required"),
   })
   .refine((d) => d.newPassword === d.confirmPassword, {
@@ -30,6 +31,7 @@ type PasswordSchema = z.infer<typeof passwordSchema>;
 
 export default function Profile() {
   const { user, refetchUser } = useAuthContext();
+  const isPremium = isUserPremium(user);
   const navigate = useNavigate();
   const [deletingAccount, setDeletingAccount] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
@@ -37,6 +39,7 @@ export default function Profile() {
   const profileForm = useForm<ProfileSchema>({
     resolver: zodResolver(profileSchema),
     defaultValues: { name: user?.name ?? "" },
+    values: { name: user?.name ?? "" },
   });
 
   const passwordForm = useForm<PasswordSchema>({
@@ -49,8 +52,8 @@ export default function Profile() {
       await api.patch("/user/profile", values);
       await refetchUser?.();
       toast.success("Profile updated");
-    } catch (err: any) {
-      toast.error(err.response?.data?.error?.message ?? "Failed to update profile");
+    } catch (err: unknown) {
+      toast.error(getApiErrorMessage(err, "Failed to update profile"));
     }
   };
 
@@ -62,8 +65,8 @@ export default function Profile() {
       });
       toast.success("Password changed successfully");
       passwordForm.reset();
-    } catch (err: any) {
-      toast.error(err.response?.data?.error?.message ?? "Failed to change password");
+    } catch (err: unknown) {
+      toast.error(getApiErrorMessage(err, "Failed to change password"));
     }
   };
 
@@ -73,14 +76,14 @@ export default function Profile() {
       await api.delete("/user/account");
       toast.success("Account deleted");
       navigate("/login");
-    } catch (err: any) {
-      toast.error(err.response?.data?.error?.message ?? "Failed to delete account");
+    } catch (err: unknown) {
+      toast.error(getApiErrorMessage(err, "Failed to delete account"));
       setDeletingAccount(false);
     }
   };
 
   const memberSince = user?.createdAt
-    ? new Date(user.createdAt as string).toLocaleDateString("en-IN", { month: "long", year: "numeric" })
+    ? new Date(user.createdAt).toLocaleDateString("en-IN", { month: "long", year: "numeric" })
     : "—";
 
   return (
@@ -101,18 +104,18 @@ export default function Profile() {
             <div className="flex items-center gap-1.5">
               <p className="text-[12px] text-muted-foreground">{user?.email}</p>
               {user?.isEmailVerified ? (
-                <span className="inline-flex items-center gap-0.5 rounded px-1.5 py-0.5 bg-emerald-500/10 border border-emerald-500/20 text-emerald-500 text-[10px] font-medium">
+                <span className="inline-flex items-center gap-0.5 rounded px-1.5 py-0.5 bg-success/10 border border-success/20 text-success text-[10px] font-medium">
                   Verified
                 </span>
               ) : (
-                <span className="inline-flex items-center gap-0.5 rounded px-1.5 py-0.5 bg-amber-500/10 border border-amber-500/20 text-amber-500 text-[10px] font-medium">
+                <span className="inline-flex items-center gap-0.5 rounded px-1.5 py-0.5 bg-warning/10 border border-warning/20 text-warning text-[10px] font-medium">
                   Unverified
                 </span>
               )}
             </div>
           </div>
-          {user?.plan === "premium" ? (
-            <span className="ml-auto inline-flex items-center gap-1 rounded-full bg-amber-500/10 border border-amber-500/20 px-2 py-0.5 text-[10px] font-semibold text-amber-600 dark:text-amber-400">
+          {isPremium ? (
+            <span className="ml-auto inline-flex items-center gap-1 rounded-full bg-warning/10 border border-warning/20 px-2 py-0.5 text-[10px] font-semibold text-warning">
               <Crown size={9} /> Premium
             </span>
           ) : (
@@ -161,7 +164,7 @@ export default function Profile() {
       </div>
 
       {/* Change Password — only for email auth users */}
-      {!(user as any)?.googleId && (
+      {!user?.googleId && (
         <div className="rounded-xl border border-border bg-card p-5 space-y-4">
           <div className="flex items-center gap-2">
             <Lock size={15} className="text-muted-foreground" />
@@ -228,7 +231,7 @@ export default function Profile() {
       )}
 
       {/* OAuth info */}
-      {(user as any)?.googleId && (
+      {user?.googleId && (
         <div className="rounded-xl border border-border bg-card p-5 flex items-center gap-3">
           <Shield size={15} className="text-muted-foreground" />
           <div>

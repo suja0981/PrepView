@@ -15,7 +15,7 @@ export default function PaymentCancel() {
         <div>
           <h1 className="text-xl font-semibold tracking-tight">Payment cancelled</h1>
           <p className="mt-1.5 text-[13px] text-muted-foreground">
-            No charge was made. You can upgrade whenever you're ready.
+            No charge was made. You can upgrade whenever you’re ready.
           </p>
         </div>
         <div className="flex flex-col gap-2">
