@@ -21,6 +21,12 @@ const envSchema = z.object({
     .string()
     .optional()
     .transform((val) => (val ? val.trim().replace(/^["']|["']$/g, "") : val)),
+  GROQ_FAST_MODEL: z.string().optional().default("qwen/qwen3.8-27b"),
+  GROQ_SMART_MODEL: z.string().optional().default("openai/gpt-oss-120b"),
+  OPENROUTER_API_KEY: z.string().optional(),
+  CEREBRAS_API_KEY: z.string().optional(),
+  OLLAMA_BASE_URL: z.string().optional(),
+  OLLAMA_MODEL: z.string().optional().default("llama3.2"),
   // Razorpay — payment gateway configuration
   RAZORPAY_KEY_ID: z.string().default("rzp_test_placeholder"),
   RAZORPAY_KEY_SECRET: z.string().default("secret_placeholder"),

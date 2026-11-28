@@ -99,10 +99,24 @@ export const getUserInterviewsPaginated = asyncHandler(async (req: Request, res:
   const userId = req.user!.userId;
   const page = Math.max(1, parseInt(req.query.page as string) || 1);
   const limit = Math.min(20, Math.max(1, parseInt(req.query.limit as string) || 10));
-  const { status, type, difficulty } = req.query as { status?: string; type?: string; difficulty?: string };
+  const { status, type, difficulty, q } = req.query as {
+    status?: string;
+    type?: string;
+    difficulty?: string;
+    q?: string;
+  };
 
-  const result = await interviewService.getUserInterviewsPaginated(userId, { page, limit, status, type, difficulty });
+  const result = await interviewService.getUserInterviewsPaginated(userId, { page, limit, status, type, difficulty, q });
   res.json({ success: true, data: result });
+});
+
+export const deleteInterview = asyncHandler(async (req: Request, res: Response) => {
+  const { id } = req.params;
+  if (!id || typeof id !== "string") {
+    throw new AppError("Invalid interview ID", 400);
+  }
+  await interviewService.deleteInterview(id, req.user!.userId);
+  res.json({ success: true, message: "Interview deleted successfully." });
 });
 
 export const transcribeAudio = asyncHandler(async (req, res) => {

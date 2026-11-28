@@ -8,15 +8,9 @@ import { corsOptions } from "./config/cors";
 import { env } from "./config/env";
 import { logger } from "./config/logger";
 import { apiRouter } from "./modules";
+import { apiRateLimit } from "./shared/middleware/rate-limit.middleware";
 import { errorHandlerMiddleware } from "./shared/middleware/error-handler.middleware";
 import { notFoundMiddleware } from "./shared/middleware/not-found.middleware";
-import { authRouter } from "./modules/auth";
-import { interviewRouter } from "./modules/interview";
-import { dashboardRouter } from "./modules/dashboard";
-import { resumeRouter } from "./modules/resume/resume.routes";
-import { paymentRouter } from "./modules/payment/payment.routes";
-import { userRouter } from "./modules/user/user.routes";
-import { reportRouter } from "./modules/report";
 
 export function createApp() {
   const app = express();
@@ -35,7 +29,7 @@ export function createApp() {
 
   // Razorpay Webhook MUST receive raw Buffer BEFORE express.json() parses the request
   app.use(
-    "/api/v1/payments/webhook",
+    `${env.API_PREFIX}/payments/webhook`,
     express.raw({ type: "application/json" }),
   );
 
@@ -53,15 +47,7 @@ export function createApp() {
     });
   });
 
-  app.use("/api/v1/auth", authRouter);
-  app.use("/api/v1/interviews", interviewRouter);
-  app.use("/api/v1/dashboard", dashboardRouter);
-  app.use("/api/v1/resume", resumeRouter);
-  app.use("/api/v1/payments", paymentRouter);
-  app.use("/api/v1/user", userRouter);
-  app.use("/api/v1/reports", reportRouter);
-
-  app.use(env.API_PREFIX, apiRouter);
+  app.use(env.API_PREFIX, apiRateLimit, apiRouter);
   app.use(notFoundMiddleware);
   app.use(errorHandlerMiddleware);
 

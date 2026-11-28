@@ -1,5 +1,5 @@
 import { InterviewModel } from "../interview/interview.model";
-import { EvaluationModel } from "../evaluation/evaluation.model";
+import { EvaluationModel } from "../interview/evaluation.model";
 import { ReportModel } from "../report/report.model";
 import mongoose from "mongoose";
 

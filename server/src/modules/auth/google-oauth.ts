@@ -36,7 +36,12 @@ export async function exchangeCodeForTokens(code: string): Promise<{ access_toke
         res.on("data", (chunk) => (data += chunk));
         res.on("end", () => {
           try {
-            resolve(JSON.parse(data));
+            const parsed = JSON.parse(data);
+            if ((res.statusCode && res.statusCode >= 400) || parsed.error || !parsed.access_token) {
+              reject(new Error(parsed.error_description || parsed.error || "Google token exchange failed"));
+              return;
+            }
+            resolve(parsed);
           } catch {
             reject(new Error("Token parse error"));
           }
@@ -54,6 +59,7 @@ export async function getGoogleUserInfo(accessToken: string): Promise<{
   email: string;
   name: string;
   picture?: string;
+  email_verified?: boolean;
 }> {
   return new Promise((resolve, reject) => {
     const req = https.request(
@@ -67,7 +73,12 @@ export async function getGoogleUserInfo(accessToken: string): Promise<{
         res.on("data", (chunk) => (data += chunk));
         res.on("end", () => {
           try {
-            resolve(JSON.parse(data));
+            const parsed = JSON.parse(data);
+            if ((res.statusCode && res.statusCode >= 400) || parsed.error || !parsed.sub || !parsed.email) {
+              reject(new Error(parsed.error_description || parsed.error || "Failed to load Google profile"));
+              return;
+            }
+            resolve(parsed);
           } catch {
             reject(new Error("UserInfo parse error"));
           }

@@ -55,6 +55,22 @@ describe("requirePlan Middleware", () => {
     expect(res.status).not.toHaveBeenCalled();
   });
 
+  it("should reject user whose premium planExpiresAt is in the past", async () => {
+    vi.mocked(User.findById).mockReturnValue({
+      select: vi.fn().mockResolvedValue({
+        id: "user_expired",
+        plan: "premium",
+        planExpiresAt: new Date(Date.now() - 60_000),
+      }),
+    } as any);
+
+    const middleware = requirePlan("premium");
+    await middleware(req as Request, res as Response, next);
+
+    expect(res.status).toHaveBeenCalledWith(403);
+    expect(next).not.toHaveBeenCalled();
+  });
+
   it("should fail closed and pass error to next(err) if DB lookup rejects", async () => {
     const dbError = new Error("Mongo timeout");
     vi.mocked(User.findById).mockReturnValue({

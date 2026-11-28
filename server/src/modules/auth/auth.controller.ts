@@ -2,19 +2,12 @@ import { Request, Response } from "express";
 import { authService } from "./auth.service";
 import { asyncHandler } from "../../shared/utils/async-handler";
 import { env } from "../../config/env";
-
-const cookieOptions = {
-  httpOnly: true,
-  secure: env.NODE_ENV === "production",
-  sameSite: "lax" as const,
-  path: "/",
-  maxAge: 7 * 24 * 60 * 60 * 1000,
-};
+import { clearAuthCookie, setAuthCookie } from "./auth.cookies";
 
 export const register = asyncHandler(async (req: Request, res: Response) => {
   const { user, token } = await authService.register(req.body);
 
-  res.cookie("token", token, cookieOptions);
+  setAuthCookie(res, token);
   res.status(201).json({
     success: true,
     message: "User Registered Successfully",
@@ -25,7 +18,7 @@ export const register = asyncHandler(async (req: Request, res: Response) => {
 export const login = asyncHandler(async (req: Request, res: Response) => {
   const { user, token } = await authService.login(req.body);
 
-  res.cookie("token", token, cookieOptions);
+  setAuthCookie(res, token);
   res.status(200).json({
     success: true,
     message: "User Logged in Successfully",
@@ -70,13 +63,25 @@ export const resendVerification = asyncHandler(async (req: Request, res: Respons
   });
 });
 
-export const logout = asyncHandler(async (_req: Request, res: Response) => {
-  res.clearCookie("token", {
-    httpOnly: true,
-    secure: env.NODE_ENV === "production",
-    sameSite: "lax",
-    path: "/",
+export const forgotPassword = asyncHandler(async (req: Request, res: Response) => {
+  const result = await authService.forgotPassword(req.body.email);
+  return res.status(200).json({
+    success: true,
+    message: result.message,
   });
+});
+
+export const resetPassword = asyncHandler(async (req: Request, res: Response) => {
+  const result = await authService.resetPassword(req.body.token, req.body.password);
+  clearAuthCookie(res);
+  return res.status(200).json({
+    success: true,
+    message: result.message,
+  });
+});
+
+export const logout = asyncHandler(async (_req: Request, res: Response) => {
+  clearAuthCookie(res);
 
   return res.status(200).json({ success: true, message: "Logged out successfully." });
 });

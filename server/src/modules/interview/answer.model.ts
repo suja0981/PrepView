@@ -6,13 +6,13 @@ const answerSchema = new Schema(
       type: Types.ObjectId,
       ref: "Interview",
       required: true,
-      index: true,
     },
 
     questionId: {
       type: Types.ObjectId,
       ref: "Question",
       required: true,
+      unique: true,
     },
 
     answer: {

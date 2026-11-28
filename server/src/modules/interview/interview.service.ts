@@ -1,7 +1,7 @@
 import { callGroqFast } from "../../ai/services/llm.service";
 import { buildQuestionPrompt } from "../../ai/prompts/interview.prompt";
-import { answerRepository } from "../answer";
-import { questionRepository } from "../question";
+import { answerRepository } from "./answer.repository";
+import { questionRepository } from "./question.repository";
 import { interviewRepository } from "./interview.repository";
 import type { CreateInterviewInput, SubmitAnswerInput } from "./interview.validation";
 import { WEAK_ANSWER_THRESHOLD } from "./interview.validation";
@@ -9,12 +9,13 @@ import { AppError } from "../../shared/errors/app-error";
 import { evaluateAnswer } from "../../ai/services/evaluation.service";
 import { generateInterviewReport } from "../../ai/services/report.service";
 import { MAX_QUESTIONS } from "../../shared/constants/interview";
-import { evaluationRepository } from "../evaluation/evaluation.repository";
+import { evaluationRepository } from "./evaluation.repository";
 import { reportRepository } from "../report/report.repository";
 import { User } from "../user/user.model";
 import { InterviewModel } from "./interview.model";
 import { retrieveQuestions } from "../../ai/services/question-retrieval.service";
 import { questionBankRepository } from "../question-bank/question-bank.repository";
+import { isUserPremium } from "../../shared/utils/plan";
 
 // ── Plan limits ───────────────────────────────────────────────────────────────
 const FREE_MONTHLY_TEXT_LIMIT = 3;
@@ -27,8 +28,8 @@ const PREMIUM_DIFFICULTIES = ["hard"];
 class InterviewService {
   async createInterview(userId: string, data: CreateInterviewInput) {
     // ── Plan enforcement ────────────────────────────────────────────────────
-    const user = await User.findById(userId).select("plan");
-    const isPremium = user?.plan === "premium";
+    const user = await User.findById(userId).select("plan planExpiresAt");
+    const isPremium = isUserPremium(user);
 
     // Voice mode requires Premium
     if (PREMIUM_MODES.includes(data.mode) && !isPremium) {
@@ -108,7 +109,7 @@ class InterviewService {
       order: 1,
     });
 
-    return { interview, question };
+    return { interview, question, maxQuestions: MAX_QUESTIONS };
   }
 
   async getInterview(id: string, userId?: string) {
@@ -124,7 +125,19 @@ class InterviewService {
 
     const currentQuestion = await questionRepository.findLatest(id);
 
-    return { interview, currentQuestion };
+    return { interview, currentQuestion, maxQuestions: MAX_QUESTIONS };
+  }
+
+  async deleteInterview(id: string, userId: string) {
+    const interview = await interviewRepository.findById(id);
+    if (!interview) {
+      throw new AppError("Interview not found.", 404);
+    }
+    if (interview.userId.toString() !== userId) {
+      throw new AppError("Access denied.", 403);
+    }
+    await interviewRepository.deleteCascadeByIds([interview._id]);
+    return { deleted: true };
   }
 
   async getUserInterviews(userId: string) {
@@ -133,7 +146,7 @@ class InterviewService {
 
   async getUserInterviewsPaginated(
     userId: string,
-    options: { page: number; limit: number; status?: string; type?: string; difficulty?: string }
+    options: { page: number; limit: number; status?: string; type?: string; difficulty?: string; q?: string }
   ) {
     return interviewRepository.findByUserPaginated(userId, options);
   }
@@ -148,9 +161,16 @@ class InterviewService {
       throw new AppError("Access denied.", 403);
     }
 
-    // 2. Find current question
+    if (interview.status === "completed") {
+      throw new AppError("This interview has already been completed.", 409);
+    }
+
+    // 2. Find current question & confirm it belongs to this interview
     const question = await questionRepository.findById(data.questionId);
     if (!question) throw new AppError("Question not found.", 404);
+    if (question.interviewId.toString() !== interviewId) {
+      throw new AppError("Question does not belong to this interview.", 400);
+    }
 
     // 3. Idempotency check — block duplicate submission for the same question
     const existingAnswer = await answerRepository.findByQuestion(data.questionId);
@@ -161,15 +181,7 @@ class InterviewService {
       );
     }
 
-    // 4. Save the answer
-    const answer = await answerRepository.create({
-      interviewId,
-      questionId: data.questionId,
-      answer: data.answer,
-      responseTime: data.responseTime,
-    });
-
-    // 5. Evaluate the answer with AI
+    // 4. Evaluate with AI BEFORE saving AnswerModel so transient AI failures never lock the question
     const evaluation = await evaluateAnswer({
       question: question.question,
       answer: data.answer,
@@ -177,6 +189,14 @@ class InterviewService {
       type: interview.type,
       difficulty: interview.difficulty,
       mode: interview.mode as "voice" | "text",
+    });
+
+    // 5. Save the answer and evaluation
+    const answer = await answerRepository.create({
+      interviewId,
+      questionId: data.questionId,
+      answer: data.answer,
+      responseTime: data.responseTime,
     });
 
     // 6. Save evaluation

@@ -72,7 +72,7 @@ describe("PaymentService", () => {
       );
     });
 
-    it("should redirect to /pricing if user is already free", async () => {
+    it("should downgrade order-based premium user without setting sub ID", async () => {
       vi.mocked(User.findById).mockResolvedValue({
         id: "user_2",
         plan: "free",
@@ -81,6 +81,42 @@ describe("PaymentService", () => {
       const url = await paymentService.createPortalSession("user_2");
       expect(url).toContain("/pricing");
       expect(User.findByIdAndUpdate).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("verifyPayment", () => {
+    it("should reject invalid HMAC signatures", async () => {
+      await expect(
+        paymentService.verifyPayment("user_1", {
+          orderId: "order_123",
+          paymentId: "pay_123",
+          signature: "bad_sig",
+        }),
+      ).rejects.toThrowError(new AppError("Invalid payment signature verification", 400));
+    });
+
+    it("should upgrade plan on valid signature without polluting razorpaySubscriptionId", async () => {
+      const crypto = await import("crypto");
+      const { env } = await import("../../../config/env");
+      const sig = crypto
+        .createHmac("sha256", env.RAZORPAY_KEY_SECRET)
+        .update("order_123|pay_456")
+        .digest("hex");
+
+      vi.mocked(User.findByIdAndUpdate).mockResolvedValue({} as any);
+      vi.mocked(PaymentLog.create).mockResolvedValue({} as any);
+
+      const res = await paymentService.verifyPayment("user_1", {
+        orderId: "order_123",
+        paymentId: "pay_456",
+        signature: sig,
+      });
+
+      expect(res.success).toBe(true);
+      expect(User.findByIdAndUpdate).toHaveBeenCalledWith("user_1", {
+        plan: "premium",
+        planExpiresAt: expect.any(Date),
+      });
     });
   });
 

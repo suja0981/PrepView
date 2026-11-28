@@ -10,7 +10,11 @@ class UserRepository {
   }
 
   async changePassword(id: string, hashedPassword: string) {
-    return User.findByIdAndUpdate(id, { password: hashedPassword, updatedAt: new Date() }, { new: true });
+    return User.findByIdAndUpdate(
+      id,
+      { password: hashedPassword, updatedAt: new Date(), $inc: { tokenVersion: 1 } },
+      { new: true }
+    );
   }
 
   async deleteAccount(id: string) {

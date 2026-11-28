@@ -59,5 +59,4 @@ const evaluationSchema = new Schema(
 );
 
 export type Evaluation = InferSchemaType<typeof evaluationSchema>;
-
 export const EvaluationModel = model("Evaluation", evaluationSchema);

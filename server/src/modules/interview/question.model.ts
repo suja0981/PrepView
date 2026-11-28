@@ -6,7 +6,6 @@ const questionSchema = new Schema(
       type: Types.ObjectId,
       ref: "Interview",
       required: true,
-      index: true,
     },
 
     question: {

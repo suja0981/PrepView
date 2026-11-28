@@ -7,7 +7,6 @@ const reportSchema = new Schema(
       ref: "Interview",
       required: true,
       unique: true,
-      index: true,
     },
 
     overallScore: {
@@ -57,7 +56,6 @@ const reportSchema = new Schema(
       type: String,
       unique: true,
       sparse: true,
-      index: true,
     },
   },
   {

@@ -5,6 +5,7 @@ import {StringValue} from "ms";
 type JwtPayload = {
   userId: string;
   email: string;
+  tokenVersion?: number;
 };
 
 export function generateToken(payload: JwtPayload): string {

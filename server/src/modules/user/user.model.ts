@@ -38,10 +38,24 @@ const userSchema = new Schema({
   emailVerificationToken: {
     type: String,
     default: null,
+    select: false,
   },
   emailVerificationExpires: {
     type: Date,
     default: null,
+  },
+  passwordResetToken: {
+    type: String,
+    default: null,
+    select: false,
+  },
+  passwordResetExpires: {
+    type: Date,
+    default: null,
+  },
+  tokenVersion: {
+    type: Number,
+    default: 0,
   },
 
   // ── Subscription ──────────────────────────────────────────────────────────
@@ -64,6 +78,10 @@ const userSchema = new Schema({
   planExpiresAt: {
     type: Date,
     default: null,
+  },
+  dailyResumeUsage: {
+    count: { type: Number, default: 0 },
+    date: { type: String, default: "" },
   },
 
   createdAt: {

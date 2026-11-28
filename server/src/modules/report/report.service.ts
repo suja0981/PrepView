@@ -1,8 +1,8 @@
 import { reportRepository } from "./report.repository";
 import { interviewRepository } from "../interview/interview.repository";
-import { questionRepository } from "../question";
-import { answerRepository } from "../answer";
-import { evaluationRepository } from "../evaluation/evaluation.repository";
+import { questionRepository } from "../interview/question.repository";
+import { answerRepository } from "../interview/answer.repository";
+import { evaluationRepository } from "../interview/evaluation.repository";
 import { AppError } from "../../shared/errors/app-error";
 
 class ReportService {

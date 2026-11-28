@@ -4,11 +4,17 @@ import { env } from "../../config/env";
 import { User } from "../user/user.model";
 import { PaymentLog } from "./payment.model";
 import { AppError } from "../../shared/errors/app-error";
+import { isUserPremium } from "../../shared/utils/plan";
 
 const razorpayInstance = new Razorpay({
   key_id: env.RAZORPAY_KEY_ID,
   key_secret: env.RAZORPAY_KEY_SECRET,
 });
+
+function safeHexEqual(expectedHex: string, actualSig?: string): boolean {
+  if (!actualSig || expectedHex.length !== actualSig.length) return false;
+  return crypto.timingSafeEqual(Buffer.from(expectedHex, "utf8"), Buffer.from(actualSig, "utf8"));
+}
 
 export const paymentService = {
   /**
@@ -17,7 +23,7 @@ export const paymentService = {
   async createCheckoutSession(userId: string, userEmail: string) {
     const user = await User.findById(userId);
     if (!user) throw new AppError("User not found", 404);
-    if (user.plan === "premium") throw new AppError("You are already on the Premium plan", 400);
+    if (isUserPremium(user)) throw new AppError("You are already on the Premium plan", 400);
 
     // If a valid RAZORPAY_PLAN_ID is provided, attempt to create a Razorpay subscription
     if (env.RAZORPAY_PLAN_ID && env.RAZORPAY_PLAN_ID !== "plan_placeholder") {
@@ -82,7 +88,7 @@ export const paymentService = {
       .update(body)
       .digest("hex");
 
-    if (expectedSignature !== signature) {
+    if (!safeHexEqual(expectedSignature, signature)) {
       throw new AppError("Invalid payment signature verification", 400);
     }
 
@@ -97,7 +103,6 @@ export const paymentService = {
 
     await User.findByIdAndUpdate(userId, {
       plan: "premium",
-      razorpaySubscriptionId: paymentId,
       planExpiresAt: expiresAt,
     });
 
@@ -120,8 +125,8 @@ export const paymentService = {
     if (!user) throw new AppError("User not found", 404);
 
     if (user.plan === "premium") {
-      // Cancel active subscription via Razorpay API if subscription ID exists
-      if (user.razorpaySubscriptionId) {
+      // Only call subscriptions.cancel for real Razorpay subscription IDs (sub_...)
+      if (user.razorpaySubscriptionId?.startsWith("sub_")) {
         try {
           await (razorpayInstance.subscriptions as any).cancel(user.razorpaySubscriptionId);
         } catch (err) {
@@ -137,7 +142,7 @@ export const paymentService = {
 
       await PaymentLog.create({
         userId,
-        eventId: `cancel_${Date.now()}`,
+        eventId: `cancel_${crypto.randomUUID()}`,
         type: "subscription.cancelled",
         status: "success",
       });
@@ -165,7 +170,7 @@ export const paymentService = {
         .update(rawBody)
         .digest("hex");
 
-      if (expectedSignature !== signature) {
+      if (!safeHexEqual(expectedSignature, signature)) {
         throw new AppError("Invalid Razorpay webhook signature", 400);
       }
     }

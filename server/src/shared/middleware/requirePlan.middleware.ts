@@ -1,5 +1,6 @@
 import { Request, Response, NextFunction } from "express";
 import { User } from "../../modules/user/user.model";
+import { isUserPremium } from "../utils/plan";
 
 /**
  * Middleware that checks the user's plan before allowing access to a route.
@@ -13,8 +14,8 @@ import { User } from "../../modules/user/user.model";
 export function requirePlan(required: "premium") {
   return async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const user = await User.findById(req.user!.userId).select("plan");
-      if (!user || user.plan !== required) {
+      const user = await User.findById(req.user!.userId).select("plan planExpiresAt");
+      if (required === "premium" && !isUserPremium(user)) {
         return res.status(403).json({
           success: false,
           upgradeRequired: true,

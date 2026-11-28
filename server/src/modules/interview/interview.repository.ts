@@ -1,5 +1,14 @@
+import type { Types } from "mongoose";
 import { InterviewModel } from "./interview.model";
 import { CreateInterviewInput } from "./interview.validation";
+import { QuestionModel } from "./question.model";
+import { AnswerModel } from "./answer.model";
+import { EvaluationModel } from "./evaluation.model";
+import { ReportModel } from "../report/report.model";
+
+function escapeRegex(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
 
 class InterviewRepository {
   async create(userId: string, Interview: CreateInterviewInput) {
@@ -21,32 +30,6 @@ class InterviewRepository {
     });
   }
 
-  async startInterview(id: string) {
-    return InterviewModel.findByIdAndUpdate(
-      id,
-      {
-        status: "in_progress",
-        startedAt: new Date(),
-      },
-      { new: true },
-    );
-  }
-
-  async updateStatus(
-    id: string,
-    status: "pending" | "in_progress" | "completed",
-  ) {
-    return InterviewModel.findByIdAndUpdate(
-      id,
-      {
-        status,
-      },
-      {
-        new: true,
-      },
-    );
-  }
-
   async markCompleted(id: string) {
     return InterviewModel.findByIdAndUpdate(
       id,
@@ -60,6 +43,17 @@ class InterviewRepository {
     );
   }
 
+  async deleteCascadeByIds(interviewIds: (string | Types.ObjectId)[]) {
+    if (interviewIds.length === 0) return;
+    await Promise.all([
+      ReportModel.deleteMany({ interviewId: { $in: interviewIds } }),
+      EvaluationModel.deleteMany({ interviewId: { $in: interviewIds } }),
+      AnswerModel.deleteMany({ interviewId: { $in: interviewIds } }),
+      QuestionModel.deleteMany({ interviewId: { $in: interviewIds } }),
+      InterviewModel.deleteMany({ _id: { $in: interviewIds } }),
+    ]);
+  }
+
   async findByUserPaginated(
     userId: string,
     options: {
@@ -68,13 +62,18 @@ class InterviewRepository {
       status?: string;
       type?: string;
       difficulty?: string;
+      q?: string;
     }
   ) {
-    const { page, limit, status, type, difficulty } = options;
+    const { page, limit, status, type, difficulty, q } = options;
     const filter: Record<string, any> = { userId };
     if (status) filter.status = status;
     if (type) filter.type = type;
     if (difficulty) filter.difficulty = difficulty;
+    if (q?.trim()) {
+      const rx = new RegExp(escapeRegex(q.trim()), "i");
+      filter.$or = [{ role: rx }, { company: rx }, { techStacks: rx }];
+    }
 
     const [interviews, total] = await Promise.all([
       InterviewModel.find(filter)

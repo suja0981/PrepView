@@ -1,4 +1,6 @@
 import type { NextFunction, Request, Response } from "express";
+import mongoose from "mongoose";
+import multer from "multer";
 import { ZodError } from "zod";
 
 import { env } from "../../config/env";
@@ -18,6 +20,26 @@ export function errorHandlerMiddleware(
         message: "Validation failed",
         details: error.flatten(),
       },
+    });
+    return;
+  }
+
+  if (error instanceof multer.MulterError) {
+    const message =
+      error.code === "LIMIT_FILE_SIZE"
+        ? "Uploaded file is too large."
+        : error.message;
+    response.status(400).json({
+      success: false,
+      error: { message },
+    });
+    return;
+  }
+
+  if (error instanceof mongoose.Error.CastError) {
+    response.status(400).json({
+      success: false,
+      error: { message: "Invalid resource identifier." },
     });
     return;
   }

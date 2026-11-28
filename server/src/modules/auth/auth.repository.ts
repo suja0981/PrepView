@@ -27,8 +27,24 @@ class AuthRepository {
     return User.create({ ...data, isEmailVerified: true });
   }
 
-  async linkGoogleAccount(userId: string, googleId: string, avatar?: string) {
-    return User.findByIdAndUpdate(userId, { googleId, avatar }, { new: true });
+  async linkGoogleAccount(
+    userId: string,
+    googleId: string,
+    avatar?: string,
+    clearUnverifiedPassword = false,
+  ) {
+    return User.findByIdAndUpdate(
+      userId,
+      {
+        googleId,
+        avatar,
+        isEmailVerified: true,
+        emailVerificationToken: null,
+        emailVerificationExpires: null,
+        ...(clearUnverifiedPassword ? { password: null } : {}),
+      },
+      { new: true }
+    );
   }
 
   async findByVerificationToken(token: string) {
@@ -56,6 +72,41 @@ class AuthRepository {
         isEmailVerified: true,
         emailVerificationToken: null,
         emailVerificationExpires: null,
+      },
+      { new: true }
+    );
+  }
+
+  async setPasswordResetToken(userId: string, token: string, expires: Date) {
+    return User.findByIdAndUpdate(
+      userId,
+      {
+        passwordResetToken: token,
+        passwordResetExpires: expires,
+      },
+      { new: true }
+    );
+  }
+
+  async findByPasswordResetToken(token: string) {
+    return User.findOne({
+      passwordResetToken: token,
+      passwordResetExpires: { $gt: new Date() },
+    });
+  }
+
+  async resetPasswordAndRevokeSessions(userId: string, hashedPassword: string) {
+    return User.findByIdAndUpdate(
+      userId,
+      {
+        password: hashedPassword,
+        passwordResetToken: null,
+        passwordResetExpires: null,
+        isEmailVerified: true,
+        emailVerificationToken: null,
+        emailVerificationExpires: null,
+        updatedAt: new Date(),
+        $inc: { tokenVersion: 1 },
       },
       { new: true }
     );

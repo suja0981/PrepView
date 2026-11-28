@@ -4,6 +4,7 @@ import os from "os";
 
 import {
   createInterview,
+  deleteInterview,
   getInterview,
   getInterviewDetails,
   getInterviewReport,
@@ -16,6 +17,7 @@ import {
 import { authenticate } from "../../shared/middleware/auth.middleware";
 import { validate } from "../../shared/middleware/validate";
 import { aiRateLimit, answerRateLimit } from "../../shared/middleware/rate-limit.middleware";
+import { requirePlan } from "../../shared/middleware/requirePlan.middleware";
 
 import {
   CreateInterviewSchema,
@@ -40,8 +42,10 @@ interviewRouter.get("/:id/report", getInterviewReport);
 
 interviewRouter.get("/:id/details", getInterviewDetails);
 
+interviewRouter.delete("/:id", deleteInterview);
+
 const upload = multer({ dest: os.tmpdir(), limits: { fileSize: 10 * 1024 * 1024 } });
 
-interviewRouter.post("/transcribe", upload.single("audio"), transcribeAudio);
+interviewRouter.post("/transcribe", requirePlan("premium"), answerRateLimit, upload.single("audio"), transcribeAudio);
 
 export { interviewRouter };

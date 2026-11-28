@@ -4,7 +4,9 @@ import { hashPassword, comparePassword } from "../../shared/utils/password";
 import { generateToken } from "../../shared/utils/jwt";
 import type { LoginInput, RegisterInput } from "./auth.validation";
 import { AppError } from "../../shared/errors/app-error";
-import { sendVerificationEmail } from "../../shared/utils/mail";
+import { sendPasswordResetEmail, sendVerificationEmail } from "../../shared/utils/mail";
+import { hashOpaqueToken } from "./auth.cookies";
+import { isUserPremium } from "../../shared/utils/plan";
 
 class AuthService {
   async register(data: RegisterInput) {
@@ -21,11 +23,11 @@ class AuthService {
     const user = await authRepository.create({
       ...data,
       password: hashedPassword,
-      emailVerificationToken: verificationToken,
+      emailVerificationToken: hashOpaqueToken(verificationToken),
       emailVerificationExpires: verificationExpires,
     });
 
-    // Send verification email asynchronously
+    // Send verification email asynchronously (raw token goes in email; DB stores SHA-256 digest)
     sendVerificationEmail(user.email, verificationToken).catch((err) => {
       console.error("Failed to send verification email:", err);
     });
@@ -33,6 +35,7 @@ class AuthService {
     const token = generateToken({
       userId: user.id,
       email: user.email,
+      tokenVersion: (user as any).tokenVersion ?? 0,
     });
 
     return {
@@ -62,6 +65,7 @@ class AuthService {
     const token = generateToken({
       userId: user.id,
       email: user.email,
+      tokenVersion: (user as any).tokenVersion ?? 0,
     });
 
     return { user, token };
@@ -75,11 +79,7 @@ class AuthService {
     }
 
     // Auto-downgrade if subscription period has expired
-    if (
-      user.plan === "premium" &&
-      user.planExpiresAt &&
-      new Date(user.planExpiresAt).getTime() < Date.now()
-    ) {
+    if (user.plan === "premium" && !isUserPremium(user)) {
       user.plan = "free";
       user.razorpaySubscriptionId = null;
       user.planExpiresAt = null;
@@ -94,20 +94,33 @@ class AuthService {
     email: string;
     name: string;
     avatar?: string;
+    emailVerified?: boolean;
   }) {
+    if (profile.emailVerified === false) {
+      throw new AppError("Google account email is not verified.", 403);
+    }
+
+    const normalizedEmail = profile.email.toLowerCase();
+
     // Check by googleId first
     let user = await authRepository.findByGoogleId(profile.googleId);
     if (user) return user;
 
-    // Check by email (link accounts)
-    const existingUser = await authRepository.findByEmail(profile.email);
+    // Check by email (link accounts; wipe unverified local password to prevent pre-hijack)
+    const existingUser = await authRepository.findByEmail(normalizedEmail);
     if (existingUser) {
-      await authRepository.linkGoogleAccount(existingUser.id, profile.googleId, profile.avatar);
-      return existingUser;
+      const clearUnverifiedPassword = !existingUser.isEmailVerified;
+      const linked = await authRepository.linkGoogleAccount(
+        existingUser.id,
+        profile.googleId,
+        profile.avatar,
+        clearUnverifiedPassword,
+      );
+      return linked ?? existingUser;
     }
 
     // New user
-    return authRepository.createOAuthUser(profile);
+    return authRepository.createOAuthUser({ ...profile, email: normalizedEmail });
   }
 
   async verifyEmail(token: string) {
@@ -115,7 +128,7 @@ class AuthService {
       throw new AppError("Verification token is required.", 400);
     }
 
-    const user = await authRepository.findByVerificationToken(token);
+    const user = await authRepository.findByVerificationToken(hashOpaqueToken(token));
     if (!user) {
       throw new AppError("Verification link is invalid or has expired.", 400);
     }
@@ -137,11 +150,60 @@ class AuthService {
     const verificationToken = crypto.randomBytes(32).toString("hex");
     const verificationExpires = new Date(Date.now() + 24 * 60 * 60 * 1000);
 
-    await authRepository.setVerificationToken(userId, verificationToken, verificationExpires);
+    await authRepository.setVerificationToken(
+      userId,
+      hashOpaqueToken(verificationToken),
+      verificationExpires,
+    );
 
     await sendVerificationEmail(user.email, verificationToken);
 
     return { success: true, message: "Verification email sent successfully." };
+  }
+
+  async forgotPassword(email: string) {
+    const user = await authRepository.findByEmail(email.toLowerCase());
+    if (!user) {
+      // Never reveal account existence on password reset requests.
+      return {
+        message: "If an account exists with that email, a password reset link has been sent.",
+      };
+    }
+
+    const resetToken = crypto.randomBytes(32).toString("hex");
+    const resetExpires = new Date(Date.now() + 60 * 60 * 1000); // 1 hour
+
+    await authRepository.setPasswordResetToken(
+      user.id,
+      hashOpaqueToken(resetToken),
+      resetExpires,
+    );
+
+    sendPasswordResetEmail(user.email, resetToken).catch((err) => {
+      console.error("Failed to send password reset email:", err);
+    });
+
+    return {
+      message: "If an account exists with that email, a password reset link has been sent.",
+    };
+  }
+
+  async resetPassword(rawToken: string, newPassword: string) {
+    if (!rawToken) {
+      throw new AppError("Reset token is required.", 400);
+    }
+
+    const user = await authRepository.findByPasswordResetToken(hashOpaqueToken(rawToken));
+    if (!user) {
+      throw new AppError("Reset link is invalid or has expired.", 400);
+    }
+
+    const hashedPassword = await hashPassword(newPassword);
+    await authRepository.resetPasswordAndRevokeSessions(user.id, hashedPassword);
+
+    return {
+      message: "Password has been reset successfully. You can now sign in.",
+    };
   }
 }
 
